@@ -305,11 +305,13 @@ p{margin:0}
 .opts input:focus-visible + label{outline:3px solid var(--blue);outline-offset:2px;border-radius:999px}
 .form-foot{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-top:4px}
 .form-foot p{color:var(--paper-soft);font-size:.92rem}
-.sent{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;align-items:center;margin-top:26px}
+.sent{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;align-items:start;margin-top:26px}
 .sent svg{width:120px;height:120px;transform:rotate(-10deg);filter:drop-shadow(0 6px 6px rgba(0,0,0,.2))}
 .sent h3{font-family:var(--font-hand);font-weight:700;font-size:1.8rem;line-height:1.2;color:var(--red-pen)}
 .sent p{margin-top:4px}
-.sent .btn{margin-top:14px}
+.sent-help{font-size:.95rem;color:var(--paper-soft)}
+.sent-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.request-text{width:100%;min-height:210px;margin-top:14px;font:inherit;font-size:.9rem;line-height:1.5;color:var(--paper-ink);background:#fff;border:2px solid var(--rule);border-radius:8px;padding:10px 12px;resize:vertical}
 .sticky{position:relative;background:var(--sticky);color:var(--paper-ink);padding:34px 26px 28px;box-shadow:0 18px 24px -14px rgba(0,0,0,.5);transform:rotate(2.5deg);margin-top:20px}
 .sticky .tape{position:absolute;top:-15px;left:50%;width:120px;height:30px;transform:translateX(-50%) rotate(-3deg)}
 .sticky h2{font-family:var(--font-hand);font-weight:700;font-size:2.1rem;line-height:1.1}
@@ -643,10 +645,8 @@ p{margin:0}
           <p class="signoff">See you soon!<br>Fun and Function Daycare</p>
           <div class="cut" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6 20 16M8.6 16.4 20 8"/></svg><span>Cut here</span></div>
           <h2>Tour request</h2>
-          <p class="sub">Fill it out and send it back. We'll reach out within one business day.</p>
-          <form id="tour-form" name="tour" method="POST" data-netlify="true" netlify-honeypot="bot-field">
-            <input type="hidden" name="form-name" value="tour">
-            <p hidden><label for="bot-field">Leave this empty</label><input id="bot-field" name="bot-field"></p>
+          <p class="sub">Fill it out and press the button. Your email app opens with your request ready to send to us. We'll reach out within one business day.</p>
+          <form id="tour-form" name="tour">
             <div class="blank-row">
               <p class="blank"><label for="parent-name">Parent's name:</label><input id="parent-name" name="parent-name" autocomplete="name" required></p>
               <p class="blank"><label for="parent-phone">Phone:</label><input id="parent-phone" name="parent-phone" type="tel" autocomplete="tel" inputmode="tel" required></p>
@@ -679,7 +679,7 @@ p{margin:0}
             </p>
             <div class="blank tall"><label for="tour-notes">Anything we should know?</label><textarea id="tour-notes" name="tour-notes" rows="3"></textarea></div>
             <div class="form-foot">
-              <button class="btn" type="submit">Send tour request</button>
+              <button class="btn" type="submit">Email my tour request</button>
               <p>We never share your information.</p>
             </div>
           </form>
@@ -687,8 +687,10 @@ p{margin:0}
             <svg viewBox="-6 -6 212 212" aria-hidden="true"><use href="#star"/></svg>
             <div>
               <h3 id="sent-title">Thanks!</h3>
-              <p id="sent-text"></p>
-              <button class="btn btn-ghost btn-sm" type="button" id="sent-back">Back to the slip</button>
+              <p id="sent-text">Your email app should open with your tour request filled in and addressed to us. Just press Send.</p>
+              <p class="sent-help">Didn't open? Copy the request and email it to <b>funandfunctionfdc@gmail.com</b>, or call <b>(646) 589-3055</b>.</p>
+              <div class="sent-actions"><button class="btn btn-sm" type="button" id="copy-request">Copy the request</button><button class="btn btn-ghost btn-sm" type="button" id="sent-back">Back to the slip</button></div>
+              <textarea id="request-text" class="request-text" readonly hidden aria-label="Your tour request"></textarea>
             </div>
           </div>
         </div>
@@ -845,50 +847,55 @@ p{margin:0}
     mapFrame.appendChild(ifr);
   }
 
-  /* Tour request slip: Netlify Forms on the live site; otherwise a pre-filled email to the daycare */
+  /* Tour request slip: opens the parent's email app with the request filled in and addressed to the daycare */
   var DAYCARE_EMAIL = 'funandfunctionfdc@gmail.com';
   var form = document.getElementById('tour-form');
   var sent = document.getElementById('tour-sent');
-  function mailtoFor(data) {
-    var lines = [
-      "Parent's name: " + (data.get('parent-name') || ''),
-      'Phone: ' + (data.get('parent-phone') || ''),
-      'Email: ' + (data.get('parent-email') || ''),
+  var copyBtn = document.getElementById('copy-request');
+  var requestText = document.getElementById('request-text');
+  function buildRequest(data) {
+    var name = String(data.get('parent-name') || '').trim();
+    var subject = 'Tour request from ' + (name || 'a family');
+    var body = [
+      'Hi! I would like to book a tour at Fun and Function Daycare.',
+      '',
+      "Parent's name: " + name,
+      'Phone: ' + String(data.get('parent-phone') || '').trim(),
+      'Email: ' + (String(data.get('parent-email') || '').trim() || '-'),
       "Child's age: " + (data.get('child-age') || ''),
       'Schedule: ' + (data.get('schedule') || ''),
       'We need care: ' + (data.get('start-when') || ''),
-      'Anything you should know: ' + (data.get('tour-notes') || '')
-    ];
-    var subject = 'Tour request from ' + (String(data.get('parent-name') || '').trim() || 'a family');
-    return 'mailto:' + DAYCARE_EMAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent('Hi! I would like to book a tour.\n\n' + lines.join('\n'));
+      'Anything you should know: ' + (String(data.get('tour-notes') || '').trim() || '-'),
+      '',
+      'Thank you!',
+      name
+    ].join('\n');
+    return { subject: subject, body: body };
   }
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var data = new FormData(form);
+    var req = buildRequest(data);
     var first = String(data.get('parent-name') || '').trim().split(/\s+/)[0];
-    var inPreview = /claude/i.test(location.hostname);
-    var canPost = /^https?:$/.test(location.protocol) && !inPreview;
-    var messages = {
-      sent: "Your tour request is on its way. We'll call or email you within one business day.",
-      email: 'Your email app should open with your tour request filled in. Press Send and it goes straight to us. If nothing opened, email ' + DAYCARE_EMAIL + ' or call (646) 589-3055.',
-      preview: 'This is a preview of the website, so nothing was sent. On the live site, tour requests go to ' + DAYCARE_EMAIL + '.'
-    };
-    function done(kind) {
-      document.getElementById('sent-title').textContent = first ? 'Thanks, ' + first + '!' : 'Thanks!';
-      document.getElementById('sent-text').textContent = messages[kind];
-      form.hidden = true;
-      sent.hidden = false;
-      sent.focus();
+    document.getElementById('sent-title').textContent = first ? 'Thanks, ' + first + '!' : 'Thanks!';
+    requestText.value = 'To: ' + DAYCARE_EMAIL + '\nSubject: ' + req.subject + '\n\n' + req.body;
+    requestText.hidden = true;
+    form.hidden = true;
+    sent.hidden = false;
+    sent.focus();
+    window.location.href = 'mailto:' + DAYCARE_EMAIL + '?subject=' + encodeURIComponent(req.subject) + '&body=' + encodeURIComponent(req.body);
+  });
+  copyBtn.addEventListener('click', function () {
+    function copied() {
+      copyBtn.textContent = 'Copied!';
+      setTimeout(function () { copyBtn.textContent = 'Copy the request'; }, 2500);
     }
-    function byEmail() {
-      done('email');
-      window.location.href = mailtoFor(data);
+    function showText() {
+      requestText.hidden = false;
+      requestText.focus();
+      requestText.select();
     }
-    if (inPreview) { done('preview'); return; }
-    if (!canPost) { byEmail(); return; }
-    fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(data).toString() })
-      .then(function (res) { if (res.ok) done('sent'); else byEmail(); })
-      .catch(byEmail);
+    try { navigator.clipboard.writeText(requestText.value).then(copied, showText); } catch (err) { showText(); }
   });
   document.getElementById('sent-back').addEventListener('click', function () {
     sent.hidden = true;
